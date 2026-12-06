@@ -43,6 +43,17 @@ export default async function EmployeePage({ params }: { params: Promise<{ id: s
       <div>
         <Link href="/admin/hr" className="text-sm text-plum-ink/50">← Employees</Link>
         <h1 className="font-heading text-2xl font-bold">{employee.fullName}</h1>
+        {/* Same door as payroll: only those who may see pay get the payslip. */}
+        {canAccessPayroll(role) && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Link href={`/admin/hr/payroll/${employee.id}?period=this`} className="rounded-full bg-plum-ink px-3 py-1.5 text-xs font-semibold text-cream">
+              Payslip — this month
+            </Link>
+            <Link href={`/admin/hr/payroll/${employee.id}?period=last`} className="rounded-full border border-plum-ink/15 px-3 py-1.5 text-xs font-semibold">
+              Last month
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Profile */}

@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { getEmployeeSession, logoutEmployee } from "@/server/hr/employee-auth";
-import { getMyStatus, getMyAttendance, getMyLeave } from "@/server/hr/employee-portal";
+import Link from "next/link";
+import { getMyStatus, getMyAttendance, getMyLeave, getMyPayslip } from "@/server/hr/employee-portal";
+import { PayslipView } from "@/components/hr/PayslipView";
+import { PAYSLIP_PERIODS, PAYSLIP_PERIOD_LABEL, parsePayslipPeriod } from "@/lib/hr/payslip-period";
+import { manilaDate } from "@/lib/time/manila";
 import { EmployeeClock } from "@/components/hr/EmployeeClock";
 import { EmployeeLeave } from "@/components/hr/EmployeeLeave";
 import { EmployeeLogin } from "@/components/hr/EmployeeLogin";
@@ -11,8 +15,9 @@ import { manilaShortDateTime } from "@/lib/time/manila";
 // as 9:56 AM, while the admin timesheet (which formats in Manila) was right.
 const fmt = manilaShortDateTime;
 
-export default async function EmployeePortal() {
+export default async function EmployeePortal({ searchParams }: { searchParams: Promise<{ pay?: string }> }) {
   const session = await getEmployeeSession();
+  const payPeriod = parsePayslipPeriod((await searchParams).pay);
 
   if (!session) {
     return (
@@ -22,10 +27,11 @@ export default async function EmployeePortal() {
     );
   }
 
-  const [status, attendance, leave] = await Promise.all([
+  const [status, attendance, leave, payslip] = await Promise.all([
     getMyStatus(),
     getMyAttendance(),
     getMyLeave(),
+    getMyPayslip(payPeriod),
   ]);
 
   async function signOut() {
@@ -57,6 +63,37 @@ export default async function EmployeePortal() {
           <EmployeeLeave leave={leave} />
         </div>
       )}
+
+      {/* My payslip — the same figures the owner sees on Payroll. */}
+      <section id="payslip" className="mb-4 scroll-mt-4">
+        <h2 className="font-heading text-lg font-bold">My payslip</h2>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {PAYSLIP_PERIODS.map((p) => (
+            <Link
+              key={p}
+              href={`/employee?pay=${p}#payslip`}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                p === payPeriod ? "bg-plum-ink text-cream" : "bg-white text-plum-ink/70 ring-1 ring-plum-ink/10"
+              }`}
+            >
+              {PAYSLIP_PERIOD_LABEL[p]}
+            </Link>
+          ))}
+        </div>
+        {payslip ? (
+          <div className="mt-3">
+            <p className="mb-2 text-xs text-plum-ink/50">
+              {manilaDate(payslip.from)} – {manilaDate(payslip.to)}
+              {payPeriod.startsWith("this") ? " · so far" : ""}
+            </p>
+            <PayslipView slip={payslip.slip} />
+          </div>
+        ) : (
+          <p className="mt-3 rounded-tile border border-plum-ink/10 bg-white p-4 text-sm text-plum-ink/50">
+            No payslip for this period yet.
+          </p>
+        )}
+      </section>
 
       <div className="rounded-tile border border-plum-ink/10 bg-white p-5">
         <h2 className="font-heading text-lg font-bold">Recent attendance</h2>

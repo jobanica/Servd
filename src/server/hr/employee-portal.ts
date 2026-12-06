@@ -3,6 +3,8 @@
 import { tenantDb } from "@/server/tenancy/scoped-db";
 import { getEmployeeSession } from "@/server/hr/employee-auth";
 import { uploadClockPhoto } from "@/server/storage/clock-photos";
+import { getPayslip } from "@/server/hr/payroll";
+import { parsePayslipPeriod, payslipRange } from "@/lib/hr/payslip-period";
 
 export interface MyStatus {
   name: string;
@@ -170,5 +172,23 @@ export async function requestMyLeave(
     return { ok: true };
   } catch {
     return { ok: false, error: "Couldn't submit your request." };
+  }
+}
+
+/**
+ * The signed-in employee's own payslip for a period — the same figures the
+ * owner sees on Payroll. Only ever their own: the employee comes from the
+ * session cookie, never from the request.
+ */
+export async function getMyPayslip(period: string) {
+  const s = await getEmployeeSession();
+  if (!s) return null;
+  const p = parsePayslipPeriod(period);
+  const { from, to } = payslipRange(p);
+  try {
+    const slip = await getPayslip(s.restaurantId, s.employeeId, from, to);
+    return slip ? { period: p, from: from.toISOString(), to: to.toISOString(), slip } : null;
+  } catch {
+    return null;
   }
 }
